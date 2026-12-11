@@ -22,5 +22,7 @@
   });
   document.addEventListener('play',event=>{if(event.target.tagName==='VIDEO'&&!location.pathname.startsWith('/vr/'))window.trackTableTop('site-video-play');},true);
   document.addEventListener('play',event=>{if(event.target.dataset?.promo==='cube-world-adventure')window.trackTableTop('site-animal-promo-play');},true);
+  const newPromos={'full-game-december':'full-game-trailer','underwater-december':'underwater-beta'};
+  for(const eventName of ['play','ended'])document.addEventListener(eventName,event=>{const label=newPromos[event.target.dataset?.promo];if(label)window.trackTableTop(`site-${label}-${eventName==='ended'?'complete':'play'}`);},true);
   document.addEventListener('ended',event=>{if(event.target.dataset?.promo==='cube-world-adventure')window.trackTableTop('site-animal-promo-complete');},true);
 })();
