@@ -42,5 +42,6 @@
     event.preventDefault();
     hide();
   });
-  try { if (sessionStorage.getItem(key) === '1') hide(false); } catch {}
+  if (new URLSearchParams(location.search).get('game') === 'cubes') hide(false);
+  else { try { if (sessionStorage.getItem(key) === '1') hide(false); } catch {} }
 })();

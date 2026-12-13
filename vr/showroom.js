@@ -13,6 +13,7 @@ import {createArcadeButton,setArcadeButtonText,setArcadeButtonFeedback} from './
 
 const $ = selector => document.querySelector(selector);
 const media = '../assets/november-2026/';
+const directCubes = new URLSearchParams(location.search).get('game') === 'cubes';
 const storeURL = 'https://www.meta.com/en-gb/experiences/tabletop-cubes/7959598814120845/';
 const itchURL = 'https://mab12-star.itch.io/tabletop-cubes';
 const games = {
@@ -319,7 +320,14 @@ $('#buy-meta').addEventListener('click',()=>visitStore(storeURL));
 $('#buy-itch').addEventListener('click',()=>visitStore(itchURL));
 $('#sample-again').addEventListener('click',()=>sample?.reset());
 $('#sample-back').addEventListener('click',closeGame);
-async function openGame(id) {
+function showDesktopSample() {
+  if (dialog.open) dialog.close();
+  document.body.classList.add('sample-active');
+  camera.position.set(0,2.7,4.8);
+  controls.target.set(0,1.5,.1);
+  controls.update();
+}
+async function openGame(id, direct = false) {
   if(journey?.active)return;
   const game=games[id];if(!game)return;
   track(`vr-sample-open-${id}`);thumbsticks.reset();
@@ -359,7 +367,10 @@ async function openGame(id) {
   viewPoster=await loadTexture(media+game.image).catch(()=>null);
   if(selected!==id)return;
   videoScreen.material.map=viewPoster;videoScreen.material.needsUpdate=true;
-  if(!renderer.xr.isPresenting&&!dialog.open)dialog.showModal();
+  if(!renderer.xr.isPresenting&&!dialog.open){
+    if(direct)showDesktopSample();
+    else dialog.showModal();
+  }
 }
 async function toggleVideo() {
   if(!selected)return;
@@ -382,7 +393,7 @@ video.addEventListener('ended',()=>{arcadeAudio.setVideoActive(!promoVideo.pause
 promoVideo.addEventListener('play',()=>{video.pause();arcadeAudio.setVideoActive(true);track('vr-promo-play');});
 promoVideo.addEventListener('pause',()=>arcadeAudio.setVideoActive(!video.paused));
 promoVideo.addEventListener('ended',()=>{arcadeAudio.setVideoActive(!video.paused);track('vr-promo-complete');});
-$('#play-sample').addEventListener('click',()=>{dialog.close();document.body.classList.add('sample-active');camera.position.set(0,2.7,4.8);controls.target.set(0,1.5,.1);controls.update();});
+$('#play-sample').addEventListener('click',showDesktopSample);
 $('#watch-video').addEventListener('click',toggleVideo);
 $('#close-details').addEventListener('click',closeGame);
 dialog.addEventListener('cancel',event=>{event.preventDefault();closeGame();});
@@ -425,6 +436,7 @@ for(let i=0;i<2;i++) {
 }
 function castController(controller) {rotation.identity().extractRotation(controller.matrixWorld);raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);raycaster.ray.direction.set(0,0,-1).applyMatrix4(rotation);}
 let desktopPose;
+let placeDirectSample=false;
 renderer.xr.addEventListener('sessionstart',()=>{
   track('vr-enter');
   desktopPose={position:camera.position.clone(),quaternion:camera.quaternion.clone()};
@@ -433,16 +445,20 @@ renderer.xr.addEventListener('sessionstart',()=>{
   setRoomNavigationCompact(false);
   document.body.classList.add('xr-active');if(dialog.open)dialog.close();closeGame();
   enterVR.textContent='Exit VR';
-  promoVideo.pause();if(!journeyShown){journeyShown=true;startJourney();}
+  promoVideo.pause();
+  if(directCubes)placeDirectSample=true;
+  else if(!journeyShown){journeyShown=true;startJourney();}
 });
 renderer.xr.addEventListener('sessionend',()=>{
   track('vr-exit');
+  placeDirectSample=false;
   journey?.stop();
   rig.position.set(0,0,0);if(desktopPose){camera.position.copy(desktopPose.position);camera.quaternion.copy(desktopPose.quaternion);}
   controls.enabled=true;controls.update();document.body.classList.remove('xr-active');closeGame();
   teleportGroup.visible=false;
   roomNavigation.visible=false;
   pointers.forEach(p=>p.dot.visible=false);enterVR.textContent='Enter VR';
+  if(directCubes)openGame('cubes',true);
 });
 enterVR.addEventListener('click',async()=>{
   if(renderer.xr.isPresenting){await renderer.xr.getSession().end();return;}
@@ -520,6 +536,7 @@ renderer.setAnimationLoop(time=>{
     }
     else {
       const head=getHeadPosition();
+      if(placeDirectSample&&head.y>.3){placeDirectSample=false;openGame('cubes',true);}
       if(navigationNeedsPlacement&&!journey.active&&head.y>.3)placeRoomNavigation();
       roomNavigation.visible=!viewer.visible&&!journey.active;
       teleportGroup.visible=!viewer.visible&&!journey.active;
@@ -538,5 +555,9 @@ renderer.setAnimationLoop(time=>{
     renderer.render(scene,camera);
   }
 });
+if(directCubes){
+  document.querySelector('.topbar').append(enterVR);
+  await openGame('cubes',true);
+}
 // Development/device checks can inspect cost without logging every frame.
 window.tabletopShowroom={renderer,scene,games,openGame,closeGame,teleportTo,teleportSpots,stepBack,journey,get sample(){return sample;},get selected(){return selected;}};
